@@ -11,10 +11,16 @@ public class NMS {
     private static NMSFactory nmsFactory;
 
     public static NMSFactory getFactory() {
-        String[] version = Bukkit.getServer().getBukkitVersion().split("-")[0].split("\\.");
-        int major = parse(version, 0, 1);
-        int minor = parse(version, 1, 0);
-        int patch = parse(version, 2, 0);
+        String[] versionRaw = Bukkit.getServer().getBukkitVersion().split("-")[0].split("\\.");
+        int major = parse(versionRaw, 0, 1);
+        int minor = parse(versionRaw, 1, 0);
+        int patch = parse(versionRaw, 2, 0);
+        String version;
+        if (patch == 0) {
+            version = major + "." + minor;
+        } else {
+            version = major + "." + minor + "." + patch;
+        }
         String craft = null;
         Logger logger = Logger.getLogger("VectorDisplays");
         if (major == 1) {
@@ -66,11 +72,13 @@ public class NMS {
                 craft = "mojmap.v26_2";
             } else if (minor == 3) {
                 craft = "mojmap.v26_3";
+            } else if (minor == 4) {
+                craft = "mojmap.v26_4";
             }
         }
         if (major > 26 || (major == 26 && craft == null)) {
-            craft = "mojmap.v26_3";
-            logger.warning("看起来你正在使用一个不受支持的未来版本，已尝试使用本插件所支持的最新版本（" + craft + "），插件可能无法正常工作");
+            craft = "mojmap.v26_4";
+            logger.warning("看起来你正在使用一个不受支持的未来版本（" + version + "），已尝试使用本插件所支持的最新版本（" + craft + "），插件可能无法正常工作");
         }
         if (craft == null) {
             throw new IllegalStateException("当前版本不受支持 (" + String.format("%d.%d.%d", major, minor, patch) + ")");
