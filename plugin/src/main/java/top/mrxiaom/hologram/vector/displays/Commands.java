@@ -103,15 +103,6 @@ public class Commands implements CommandExecutor, TabCompleter {
                 sender.sendMessage("该命令只能由玩家执行");
                 return true;
             }
-            if (terminal != null) {
-                animatedLabel = null;
-                TerminalManager.inst().destroy(terminal);
-                terminal = null;
-                if (args.length == 1) {
-                    sender.sendMessage("已移除测试面板");
-                    return true;
-                }
-            }
             double terminalWidth = 100;
             int startIndex;
             if (args.length > 1) {
@@ -130,10 +121,28 @@ public class Commands implements CommandExecutor, TabCompleter {
                     mount = true;
                 }
             }
+            if (!Double.isFinite(terminalWidth) || terminalWidth <= 0) {
+                sender.sendMessage("测试面板宽度必须是有限的正数");
+                return true;
+            }
+            if (terminal != null) {
+                TerminalManager.inst().destroy(terminal);
+                if (args.length == 1) {
+                    sender.sendMessage("已移除测试面板");
+                    return true;
+                }
+            }
             Location eyeLocation = player.getEyeLocation().clone();
             eyeLocation.setPitch(0);
             Location loc = player.getLocation().clone().add(0, 0.75, 0).add(eyeLocation.getDirection().multiply(1.5));
             terminal = new SimpleTerminal(RenderMode.NEARBY, "vectordisplays_test", loc, terminalWidth, 50.0);
+            SimpleTerminal created = terminal;
+            terminal.setOnPostDispose(() -> {
+                if (terminal == created) {
+                    terminal = null;
+                    animatedLabel = null;
+                }
+            });
             terminal.setRotation(mount ? 0.0f : 180.0f - eyeLocation.getYaw(), 0);
             double height = HologramUtils.LINE_HEIGHT;
 
@@ -391,14 +400,22 @@ public class Commands implements CommandExecutor, TabCompleter {
                 terminal.mountTo(player, 0, -0.5f, -1f);
             }
 
-            TerminalManager.inst().spawn(terminal);
+            try {
+                TerminalManager.inst().spawn(terminal);
+            } catch (RuntimeException exception) {
+                if (terminal == created) {
+                    TerminalManager.inst().destroy(created);
+                }
+                plugin.getLogger().warning("测试面板初始化失败：" + exception.getMessage());
+                sender.sendMessage("测试面板初始化失败，已清理实体");
+                return true;
+            }
             sender.sendMessage("已添加测试面板");
             return true;
         }
         if (args.length == 1 && "reload".equalsIgnoreCase(args[0]) && sender.hasPermission("vectordisplays.reload")) {
             if (terminal != null) {
                 TerminalManager.inst().destroy(terminal);
-                terminal = null;
             }
             plugin.reloadConfig();
             sender.sendMessage("配置文件已重载");
@@ -449,6 +466,11 @@ public class Commands implements CommandExecutor, TabCompleter {
             if (list != null) {
                 return list;
             }
+        }
+        if (args.length >= 2 && "test".equalsIgnoreCase(args[0]) && sender.hasPermission("vectordisplays.test")) {
+            List<String> flags = new ArrayList<>(List.of("--mount"));
+            for (int i = 1; i < args.length - 1; i++) flags.remove(args[i]);
+            return startsWith(flags, args[args.length - 1]);
         }
         if (args.length == 1) {
             List<String> list = new ArrayList<>();
