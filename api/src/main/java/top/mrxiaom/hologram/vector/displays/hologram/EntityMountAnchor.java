@@ -24,6 +24,7 @@ import java.util.UUID;
 public final class EntityMountAnchor extends AbstractEntity<EntityMountAnchor> {
     private final InteractionMeta meta;
     private final Player player;
+    private final EyeHeightFilter eyeHeight = new EyeHeightFilter();
     private float passengerOffset;
 
     public EntityMountAnchor(@NotNull DisplayRoot root) {
@@ -31,7 +32,7 @@ public final class EntityMountAnchor extends AbstractEntity<EntityMountAnchor> {
         this.player = root.getPlayer();
         this.meta = (InteractionMeta) EntityMeta.createMeta(entityID, EntityTypes.INTERACTION);
         setDisplayRoot(root);
-        updatePassengerOffset();
+        passengerOffset = eyeHeight.reset((float) player.getEyeHeight(), (float) player.getHeight());
         addViewer(player);
     }
 
@@ -41,17 +42,60 @@ public final class EntityMountAnchor extends AbstractEntity<EntityMountAnchor> {
     }
 
     public void refreshPassengerOffset() {
-        if (updatePassengerOffset() && !isDead()) update();
+        boolean dead = isDead();
+        float eye = (float) player.getEyeHeight();
+        float seat = (float) player.getHeight();
+        float offset = dead ? eyeHeight.reset(eye, seat) : eyeHeight.tick(eye, seat, player.getPing());
+        if (Float.compare(passengerOffset, offset) == 0) return;
+        passengerOffset = offset;
+        if (!dead) update();
     }
 
-    private boolean updatePassengerOffset() {
-        float offset = (float) (player.getEyeHeight() - player.getHeight());
-        if (!Float.isFinite(offset)) {
-            throw new IllegalArgumentException("玩家眼部骑乘偏移必须是有限值");
+    @ApiStatus.Internal
+    public static final class EyeHeightFilter {
+        private static final int QUIET_TICKS = 4;
+        private static final float MAX_RAISE = .075f, MAX_LOWER = .095f;
+        private float target;
+        private float nextEyeHeight;
+        private int leadTicks;
+        private int age;
+        private boolean rapidChange;
+        private boolean initialized;
+
+        public float reset(float eye, float seat) {
+            float offset = checkedOffset(eye, seat);
+            target = nextEyeHeight = eye;
+            leadTicks = 0;
+            age = QUIET_TICKS;
+            rapidChange = false;
+            initialized = true;
+            return offset;
         }
-        if (Float.compare(passengerOffset, offset) == 0) return false;
-        passengerOffset = offset;
-        return true;
+
+        public float tick(float eye, float seat, int ping) {
+            if (!initialized) return reset(eye, seat);
+            float stable = checkedOffset(eye, seat);
+            if (eye != target) {
+                rapidChange = age < QUIET_TICKS;
+                age = 0;
+                target = eye;
+                leadTicks = (int) Math.min(8L, (Math.max(0, ping) + 25L) / 50L);
+            }
+            if (age < QUIET_TICKS) age++;
+            if (Math.abs(nextEyeHeight - target) < 1f / 1024f) nextEyeHeight = target;
+            float nudge = rapidChange ? 0 : Math.max(-MAX_LOWER, Math.min(MAX_RAISE,
+                    Math.scalb(nextEyeHeight - target, -leadTicks)));
+            nextEyeHeight += (target - nextEyeHeight) * .5f;
+            return stable + nudge;
+        }
+
+        private static float checkedOffset(float eye, float seat) {
+            float offset = eye - seat;
+            if (!Float.isFinite(offset)) {
+                throw new IllegalArgumentException("玩家眼部骑乘偏移必须是有限值");
+            }
+            return offset;
+        }
     }
 
     @Override
