@@ -62,6 +62,9 @@
 示例插件 [VectorLoginUI](https://github.com/MrXiaoM/VectorLoginUI):  
 ![preview](https://pic1.imgdb.cn/item/6907046f3203f7be00c2d59b.webp)
 
+示例插件 [VectorArmLab](https://github.com/MrXiaoM/VectorArmLab):  
+<img alt="preview" src="https://github.com/user-attachments/assets/c7a1c3aa-799d-400a-92e3-8955d79a78cd" />
+
 你可能会好奇这个依赖库/插件是怎么工作的。我们只是做了一点较为复杂的数学运算，让文本展示实体出现在它应该出现的地方，并应用正确的旋转变换。所有文本展示实体的朝向都是默认的（朝向正南方，即Z轴正方向），我们改变的是文本展示实体的左旋转。  
 文本展示实体的旋转变换使用四元数，这使得我们可以将其旋转到**任意角度**。即使四元数表达起来并不直观，但这在 1.19 之前几乎是不敢想的。
 
